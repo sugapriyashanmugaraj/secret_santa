@@ -68,7 +68,7 @@ export const Login: React.FC = () => {
               } bg-white/30 dark:bg-slate-800/30 backdrop-blur-sm text-gray-900 dark:text-gray-100`}
             />
             {errors.email && (
-              <div className="text-xs text-red-500 mt-1">{errors.email}</div>
+              <div className="text-xs text-[#b91c1c] mt-1">{errors.email}</div>
             )}
           </label>
 
@@ -89,7 +89,9 @@ export const Login: React.FC = () => {
               } bg-white/30 dark:bg-slate-800/30 backdrop-blur-sm text-gray-900 dark:text-gray-100`}
             />
             {errors.password && (
-              <div className="text-xs text-red-500 mt-1">{errors.password}</div>
+              <div className="text-xs text-[#b91c1c] mt-1">
+                {errors.password}
+              </div>
             )}
           </label>
 
