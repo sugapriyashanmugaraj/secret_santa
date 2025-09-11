@@ -38,7 +38,6 @@ export const Dashboard: React.FC = observer(() => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
 
-  // Update local state when store changes
   useEffect(() => {
     setEmployees(employeeStore.employees);
   }, [employeeStore.employees]);
@@ -55,19 +54,16 @@ export const Dashboard: React.FC = observer(() => {
 
     const reader = new FileReader();
     reader.onload = (e) => {
-      // Add timeout to show animation
       setTimeout(() => {
         try {
           const content = e.target?.result as string;
           const lines = content.split("\n");
 
-          // Find header row and identify columns
           const headers = lines[0].toLowerCase().split(",");
 
           let nameIndex = -1;
           let emailIndex = -1;
 
-          // Try to find the correct columns
           headers.forEach((header, index) => {
             if (header.includes("name") && nameIndex === -1) {
               nameIndex = index;
@@ -76,7 +72,6 @@ export const Dashboard: React.FC = observer(() => {
             }
           });
 
-          // If we couldn't find standard headers, try to guess
           if (nameIndex === -1 || emailIndex === -1) {
             headers.forEach((header, index) => {
               if (
@@ -90,11 +85,9 @@ export const Dashboard: React.FC = observer(() => {
             });
           }
 
-          // If still not found, use first two columns
           if (nameIndex === -1 && headers.length >= 1) nameIndex = 0;
           if (emailIndex === -1 && headers.length >= 2) emailIndex = 1;
 
-          // Validate we have valid indices
           if (nameIndex === -1 || emailIndex === -1) {
             throw new Error(
               "CSV format is invalid. Could not find name and email columns."
@@ -103,11 +96,11 @@ export const Dashboard: React.FC = observer(() => {
 
           const newEmployees: Employee[] = [];
           const errors: string[] = [];
+          const duplicateEmails: string[] = [];
 
-          // Process each line (skip header)
           for (let i = 1; i < lines.length; i++) {
             const line = lines[i].trim();
-            if (!line) continue; // Skip empty lines
+            if (!line) continue;
 
             const values = line.split(",").map((val) => val.trim());
 
@@ -120,7 +113,7 @@ export const Dashboard: React.FC = observer(() => {
             const email = values[emailIndex];
 
             if (!name && !email) {
-              continue; // Skip completely empty rows
+              continue;
             }
 
             if (!name) {
@@ -138,18 +131,13 @@ export const Dashboard: React.FC = observer(() => {
               continue;
             }
 
-            // Check for duplicate emails
-            if (
-              newEmployees.some((emp) => emp.email === email) ||
-              employeeStore.employees.some((emp) => emp.email === email)
-            ) {
-              errors.push(`Line ${i + 1}: Duplicate email ${email}`);
+            if (newEmployees.some((emp) => emp.email === email)) {
+              duplicateEmails.push(email);
               continue;
             }
 
-            // Use email as the unique identifier
             newEmployees.push({
-              id: email, // Use email as ID
+              id: email,
               name,
               email,
             });
@@ -159,24 +147,24 @@ export const Dashboard: React.FC = observer(() => {
             throw new Error("No valid employees found in the CSV file.");
           }
 
-          // Add new employees to the MobX store
+          employeeStore.clear();
           newEmployees.forEach((emp) => employeeStore.add(emp));
 
-          // Show warnings if any
-          if (errors.length > 0) {
-            setImportError(
-              `Imported ${newEmployees.length} employees with ${
-                errors.length
-              } warnings: ${errors.join("; ")}`
-            );
-          } else {
-            setImportError(
-              `Successfully imported ${newEmployees.length} employees`
-            );
+          let message = `Successfully imported ${newEmployees.length} employees`;
+
+          if (duplicateEmails.length > 0) {
+            message += `. Removed ${
+              duplicateEmails.length
+            } duplicate records: ${duplicateEmails.join(", ")}`;
           }
 
-          // Clear success message after 3 seconds
-          if (errors.length === 0) {
+          if (errors.length > 0) {
+            message += `. ${errors.length} warnings: ${errors.join("; ")}`;
+          }
+
+          setImportError(message);
+
+          if (errors.length === 0 && duplicateEmails.length === 0) {
             setTimeout(() => {
               setImportError(null);
             }, 3000);
@@ -188,7 +176,7 @@ export const Dashboard: React.FC = observer(() => {
         } finally {
           setImporting(false);
         }
-      }, 1000); // 1 second timeout to show animation
+      }, 1000);
     };
 
     reader.onerror = () => {
@@ -203,7 +191,6 @@ export const Dashboard: React.FC = observer(() => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Check file type
     if (!file.name.toLowerCase().endsWith(".csv")) {
       setImportError("Please select a CSV file");
       return;
@@ -211,7 +198,6 @@ export const Dashboard: React.FC = observer(() => {
 
     parseCSV(file);
 
-    // Reset file input
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -251,7 +237,6 @@ export const Dashboard: React.FC = observer(() => {
     if (Object.keys(e).length > 0) return;
 
     if (modalMode === "add") {
-      // Use email as ID
       employeeStore.add({ ...selected!, id: selected!.email });
     } else if (modalMode === "edit" && selected) {
       employeeStore.update(selected.id, { ...selected });
@@ -382,7 +367,6 @@ export const Dashboard: React.FC = observer(() => {
           </div>
         </div>
 
-        {/* Hidden file input for import */}
         <input
           type="file"
           ref={fileInputRef}
@@ -391,7 +375,6 @@ export const Dashboard: React.FC = observer(() => {
           className="hidden"
         />
 
-        {/* Import status */}
         {importing && (
           <div className="mb-4 p-3 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
             <motion.span
@@ -417,7 +400,6 @@ export const Dashboard: React.FC = observer(() => {
           </div>
         )}
 
-        {/* Desktop Table */}
         <div className="hidden md:block overflow-x-auto rounded-2xl shadow-lg">
           {employeeStore.employees.length > 0 ? (
             <table className="w-full border-collapse">
@@ -465,7 +447,6 @@ export const Dashboard: React.FC = observer(() => {
           )}
         </div>
 
-        {/* Mobile View */}
         <div className="md:hidden flex flex-col gap-3">
           {employeeStore.employees.length > 0 ? (
             employeeStore.employees.map((emp) => (

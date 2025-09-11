@@ -27,7 +27,6 @@ export async function handleRequest<T = unknown>(
     : "";
   const url = `${BASE_URL}${endpoint}${queryString}`;
 
-  // If FormData and progress callback exists, use XMLHttpRequest
   if (body instanceof FormData && onProgress) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
@@ -53,7 +52,6 @@ export async function handleRequest<T = unknown>(
     });
   }
 
-  // Otherwise fallback to fetch
   const headers: HeadersInit = { "Content-Type": "application/json" };
   if (token) headers["Authorization"] = `Bearer ${token}`;
   const fetchOptions: RequestInit = {

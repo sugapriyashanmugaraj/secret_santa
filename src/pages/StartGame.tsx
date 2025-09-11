@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { employeeStore } from "../stores/employeeStore";
@@ -6,10 +6,11 @@ import { Accordion, AccordionItem } from "../components/Accordion";
 import { themeStore } from "../stores/themeStore";
 import { tokenStore } from "../stores/tokenStore";
 import { IMAGES } from "../assets";
-import { FaMoon } from "react-icons/fa";
+import { FaMoon, FaUpload } from "react-icons/fa";
+import { isValidEmail } from "../utils/helperFunctions";
 
 type Employee = {
-  id: number | string;
+  id: string;
   name: string;
   email: string;
 };
@@ -17,6 +18,13 @@ type Employee = {
 type Result = {
   giver: Employee;
   receiver: Employee;
+};
+
+type PreviousYearAssignment = {
+  employeeName: string;
+  employeeEmail: string;
+  secretChildName: string;
+  secretChildEmail: string;
 };
 
 const colors = [
@@ -33,27 +41,207 @@ const colors = [
 const StartGame: React.FC = () => {
   const currentYear = new Date().getFullYear();
   const [year, setYear] = useState<string>(currentYear.toString());
-  const [shuffling, setShuffling] = useState<boolean>(true);
+  const [shuffling, setShuffling] = useState<boolean>(false);
   const [results, setResults] = useState<Result[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isFirstYear, setIsFirstYear] = useState<boolean>(false);
+  const [importingPreviousYear, setImportingPreviousYear] = useState<boolean>(
+    false
+  );
+  const [previousYearError, setPreviousYearError] = useState<string | null>(
+    null
+  );
+  const [previousYearAssignments, setPreviousYearAssignments] = useState<
+    PreviousYearAssignment[]
+  >([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+
+  const parsePreviousYearCSV = (file: File) => {
+    setImportingPreviousYear(true);
+    setPreviousYearError(null);
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const content = e.target?.result as string;
+        const lines = content
+          .split("\n")
+          .map((l) => l.trim())
+          .filter(Boolean);
+
+        if (lines.length < 2) {
+          throw new Error("CSV file is empty or has only headers");
+        }
+
+        const delimiter = lines[0].includes("\t") ? "\t" : ",";
+        const headers = lines[0].toLowerCase().split(delimiter);
+
+        const expectedHeaders = [
+          "employee_name",
+          "employee_emailid",
+          "secret_child_name",
+          "secret_child_emailid",
+        ];
+
+        const hasAllHeaders = expectedHeaders.every((header) =>
+          headers.some((h) => h.includes(header))
+        );
+
+        if (!hasAllHeaders) {
+          throw new Error(
+            "CSV format is invalid. Required columns: Employee_Name, Employee_EmailID, Secret_Child_Name, Secret_Child_EmailID"
+          );
+        }
+
+        const assignments: PreviousYearAssignment[] = [];
+        const errors: string[] = [];
+
+        for (let i = 1; i < lines.length; i++) {
+          const values = lines[i].split(delimiter);
+          if (values.length < 4) {
+            errors.push(`Line ${i + 1}: Not enough columns`);
+            continue;
+          }
+
+          const [
+            employeeName,
+            employeeEmail,
+            secretChildName,
+            secretChildEmail,
+          ] = values.map((v) => v.trim());
+
+          if (
+            !employeeName ||
+            !employeeEmail ||
+            !secretChildName ||
+            !secretChildEmail
+          ) {
+            errors.push(`Line ${i + 1}: Missing required fields`);
+            continue;
+          }
+
+          if (!isValidEmail(employeeEmail)) {
+            errors.push(`Line ${i + 1}: Invalid employee email format`);
+            continue;
+          }
+
+          if (!isValidEmail(secretChildEmail)) {
+            errors.push(`Line ${i + 1}: Invalid secret child email format`);
+            continue;
+          }
+
+          assignments.push({
+            employeeName,
+            employeeEmail,
+            secretChildName,
+            secretChildEmail,
+          });
+        }
+
+        if (assignments.length === 0) {
+          throw new Error("No valid assignments found in the CSV file.");
+        }
+
+        setPreviousYearAssignments(assignments);
+
+        if (errors.length > 0) {
+          setPreviousYearError(
+            `Imported ${assignments.length} assignments with ${
+              errors.length
+            } warnings: ${errors.join("; ")}`
+          );
+        } else {
+          setPreviousYearError(
+            `Successfully imported ${assignments.length} previous year assignments`
+          );
+          // setTimeout(() => setPreviousYearError(null), 3000);
+        }
+      } catch (error) {
+        setPreviousYearError(
+          error instanceof Error ? error.message : "Failed to parse CSV file"
+        );
+      } finally {
+        setImportingPreviousYear(false);
+      }
+    };
+
+    reader.onerror = () => {
+      setPreviousYearError("Failed to read the file");
+      setImportingPreviousYear(false);
+    };
+
+    reader.readAsText(file);
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.name.toLowerCase().endsWith(".csv")) {
+      setPreviousYearError("Please select a CSV file");
+      return;
+    }
+
+    parsePreviousYearCSV(file);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
 
   const assignSecretChildren = (): Result[] => {
     const employees = [...employeeStore.employees];
+
+    if (employees.length < 2) {
+      throw new Error("Need at least 2 employees to play Secret Santa");
+    }
+
+    if (employees.length % 2 !== 0) {
+      throw new Error(
+        "Odd number of employees. One person may remain unallocated. Please add one more employee or upload a CSV with an even count."
+      );
+    }
+
     let shuffled = [...employees];
     let valid = false;
-    let attempt = 0;
+    let attempts = 0;
 
-    while (!valid && attempt < 1000) {
+    while (!valid && attempts < 50) {
       for (let i = shuffled.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
       }
+
+      shuffled = [shuffled[shuffled.length - 1], ...shuffled.slice(0, -1)];
+
       valid = true;
-      for (let idx = 0; idx < employees.length; idx++) {
-        if (employees[idx].id === shuffled[idx].id) valid = false;
+
+      if (previousYearAssignments.length > 0 && !isFirstYear) {
+        for (let idx = 0; idx < employees.length; idx++) {
+          const giver = employees[idx];
+          const receiver = shuffled[idx];
+
+          const wasPreviousAssignment = previousYearAssignments.some(
+            (assignment) =>
+              assignment.employeeEmail === giver.email &&
+              assignment.secretChildEmail === receiver.email
+          );
+
+          if (wasPreviousAssignment || giver.id === receiver.id) {
+            valid = false;
+            break;
+          }
+        }
       }
-      attempt++;
+
+      attempts++;
+    }
+
+    if (!valid) {
+      throw new Error(
+        "Could not find a valid assignment after several attempts. Try uploading a different CSV or adjusting constraints."
+      );
     }
 
     return employees.map((emp, idx) => ({
@@ -64,13 +252,31 @@ const StartGame: React.FC = () => {
 
   const handleStart = () => {
     if (!year) return;
-    setShuffling(true);
-    setResults([]);
-    setTimeout(() => {
-      const finalResults = assignSecretChildren();
+
+    try {
+      setShuffling(true);
+      setResults([]);
+
+      setTimeout(() => {
+        try {
+          const finalResults = assignSecretChildren();
+          setResults(finalResults);
+        } catch (error) {
+          setPreviousYearError(
+            error instanceof Error
+              ? error.message
+              : "Failed to assign secret children"
+          );
+        } finally {
+          setShuffling(false);
+        }
+      }, 5000);
+    } catch (error) {
+      setPreviousYearError(
+        error instanceof Error ? error.message : "An error occurred"
+      );
       setShuffling(false);
-      setResults(finalResults);
-    }, 5000);
+    }
   };
 
   const exportCSV = () => {
@@ -99,15 +305,11 @@ const StartGame: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.setAttribute("download", `secret_santa_${year}.csv`);
+    link.setAttribute("download", `Secret-Santa-Game-Result-${year}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
-
-  useEffect(() => {
-    handleStart();
-  }, []);
 
   return (
     <div
@@ -139,7 +341,6 @@ const StartGame: React.FC = () => {
             </button>
           </div>
 
-          {/* Mobile menu toggle */}
           <div className="md:hidden relative">
             <button
               onClick={() => setMenuOpen(!menuOpen)}
@@ -173,23 +374,86 @@ const StartGame: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-center gap-4 mb-6">
-          {/* <select
-            value={year}
-            onChange={(e) => setYear(e.target.value)}
-            className="px-4 py-2 rounded-lg border dark:bg-slate-700 dark:text-white"
+        <div className="w-full max-w-md mb-6">
+          <div className="flex items-center mb-4">
+            <input
+              type="checkbox"
+              id="firstYear"
+              checked={isFirstYear}
+              onChange={(e) => setIsFirstYear(e.target.checked)}
+              className="mr-2"
+            />
+            <label htmlFor="firstYear" className="text-sm">
+              This is the first year (no previous assignments)
+            </label>
+          </div>
+
+          {!isFirstYear && (
+            <div className="mb-4">
+              <div className="flex items-center gap-2 mb-2">
+                <span className="font-medium">
+                  Import {currentYear - 1} assignments:
+                </span>
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-blue-500 hover:bg-blue-600 text-white text-sm"
+                >
+                  <FaUpload /> Upload CSV
+                </button>
+              </div>
+
+              <label htmlFor="csv-upload" className="sr-only">
+                Upload CSV
+              </label>
+              <input
+                id="csv-upload"
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileSelect}
+                accept=".csv"
+                className="hidden"
+              />
+
+              <p className="text-xs text-white-500 mt-1">
+                Upload last year's Secret Santa assignments CSV
+              </p>
+            </div>
+          )}
+        </div>
+
+        {importingPreviousYear && (
+          <div className="mb-4 p-3 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
+            <motion.span
+              animate={{ rotate: 360 }}
+              transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+              className="text-2xl mr-2"
+            >
+              🎅
+            </motion.span>
+            <span>Importing previous year assignments...</span>
+          </div>
+        )}
+
+        {previousYearError && (
+          <div
+            className={`mb-4 p-3 rounded-lg ${
+              previousYearError.includes("Successfully")
+                ? "bg-green-100 dark:bg-green-900/30"
+                : "bg-red-100 dark:bg-red-900/30"
+            }`}
           >
-            <option value="">Select Year</option>
-            {[2023, 2024, 2025].map((yr) => (
-              <option key={yr} value={yr}>
-                {yr}
-              </option>
-            ))}
-          </select> */}
+            {previousYearError}
+          </div>
+        )}
+
+        <div className="flex flex-col sm:flex-row items-center gap-4 mb-6">
           <span className="text-lg font-medium">Year: {year}</span>
           <button
             onClick={handleStart}
-            disabled={shuffling}
+            disabled={
+              shuffling ||
+              (!isFirstYear && previousYearAssignments.length === 0)
+            }
             className="bg-green-600 text-white px-6 py-2 rounded-xl hover:bg-green-700 disabled:opacity-50"
           >
             {shuffling ? "Shuffling..." : "Shuffle"}
@@ -204,7 +468,6 @@ const StartGame: React.FC = () => {
           )}
         </div>
 
-        {/* Shuffling Animation */}
         {shuffling && (
           <motion.div
             className="relative w-80 h-96 mt-10 mb-6 overflow-hidden"
@@ -271,7 +534,6 @@ const StartGame: React.FC = () => {
               ))}
             </div>
 
-            {/* Bubbling Tags */}
             <div className="absolute bottom-4 left-0 w-full flex flex-wrap justify-center gap-2 px-4">
               {employeeStore.employees.map((emp, idx) => (
                 <motion.div
@@ -302,8 +564,6 @@ const StartGame: React.FC = () => {
             </div>
           </motion.div>
         )}
-
-        {/* Results Accordion */}
         {!shuffling && results.length > 0 && (
           <motion.div
             className="w-full max-w-2xl mt-4 px-2 md:px-0"

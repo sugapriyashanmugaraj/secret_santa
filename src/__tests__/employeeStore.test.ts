@@ -1,4 +1,4 @@
-import { Employee, employeeStore } from "../../stores/employeeStore";
+import { Employee, employeeStore } from "../stores/employeeStore";
 
 let store: typeof employeeStore;
 

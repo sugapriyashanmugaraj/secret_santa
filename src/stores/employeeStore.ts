@@ -21,28 +21,7 @@ class EmployeeStore {
       if (stored) {
         this.employees = JSON.parse(stored);
       } else {
-        this.employees = [
-          {
-            id: "hamish.murray@acme.com",
-            name: "Hamish Murray",
-            email: "hamish.murray@acme.com",
-          },
-          {
-            id: "layla.graham@acme.com",
-            name: "Layla Graham",
-            email: "layla.graham@acme.com",
-          },
-          {
-            id: "matthew.king@acme.com",
-            name: "Matthew King",
-            email: "matthew.king@acme.com",
-          },
-          {
-            id: "benjamin.collins@acme.com",
-            name: "Benjamin Collins",
-            email: "benjamin.collins@acme.com",
-          },
-        ];
+        this.employees = [];
         this.saveToStorage();
       }
     } catch (error) {
@@ -51,7 +30,6 @@ class EmployeeStore {
     }
   }
 
-  // Save employees to localStorage
   saveToStorage() {
     try {
       localStorage.setItem("employees", JSON.stringify(this.employees));
@@ -61,7 +39,6 @@ class EmployeeStore {
   }
 
   add(e: Employee) {
-    // Check if employee with this email already exists
     if (this.employees.some((emp) => emp.email === e.email)) {
       throw new Error(`Employee with email ${e.email} already exists`);
     }
@@ -72,7 +49,6 @@ class EmployeeStore {
 
   addMultiple(employees: Employee[]) {
     employees.forEach((emp) => {
-      // Skip if employee with this email already exists
       if (!this.employees.some((existing) => existing.email === emp.email)) {
         this.employees.push(emp);
       }
@@ -83,7 +59,6 @@ class EmployeeStore {
   update(id: string, data: Partial<Employee>) {
     const index = this.employees.findIndex((emp) => emp.id === id);
     if (index !== -1) {
-      // If email is being updated, ensure it's unique
       if (data.email && data.email !== id) {
         if (
           this.employees.some(
