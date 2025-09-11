@@ -43,9 +43,7 @@ export const Login: React.FC = () => {
   return (
     <div
       className="flex items-center justify-center h-screen w-screen bg-cover bg-center bg-fixed"
-      style={{
-        backgroundImage: IMAGES.background,
-      }}
+      style={{ backgroundImage: `url(${IMAGES.background})` }}
     >
       <div className="backdrop-blur-lg bg-white/40 dark:bg-slate-900/50 rounded-2xl shadow-xl p-8 w-full max-w-md">
         <h1 className="text-2xl font-semibold mb-6 text-center text-gray-800 dark:text-gray-100">
