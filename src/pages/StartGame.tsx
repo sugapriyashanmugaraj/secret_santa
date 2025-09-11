@@ -318,8 +318,15 @@ const StartGame: React.FC = () => {
     >
       <div className="backdrop-blur-lg bg-white/40 dark:bg-slate-900/50 rounded-2xl shadow-xl p-6 flex flex-col items-center">
         <div className="flex justify-between w-full mb-6 items-center">
-          <h1 className="text-xl sm:text-2xl font-bold">Secret Santa</h1>
-
+          {/* <h1 className="text-xl sm:text-2xl font-bold">Secret Santa</h1> */}
+          <div className="flex items-center gap-3">
+            <img
+              src={IMAGES.LOGO}
+              alt="Logo"
+              className="h-10 w-30 object-contain"
+            />
+            <h1 className="text-xl sm:text font-bold">Start Game</h1>
+          </div>
           <div className="hidden md:flex items-center gap-3">
             <button
               onClick={() => navigate("/dashboard")}

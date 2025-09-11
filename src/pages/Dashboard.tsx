@@ -254,7 +254,15 @@ export const Dashboard: React.FC = observer(() => {
     >
       <div className="backdrop-blur-lg bg-white/40 dark:bg-slate-900/50 rounded-2xl shadow-xl p-4 sm:p-6">
         <div className="flex justify-between items-center mb-4">
-          <h1 className="text-xl sm:text-2xl font-bold">Employee Dashboard</h1>
+          <div className="flex items-center gap-3">
+            <img
+              src={IMAGES.LOGO}
+              alt="Logo"
+              className="h-10 w-30 object-contain"
+            />
+            <h1 className="text-xl sm:text font-bold">Employee Dashboard</h1>
+          </div>
+          {/* <h1 className="text-xl sm:text-2xl font-bold">Employee Dashboard</h1> */}
           <div className="hidden md:flex items-center gap-3">
             <button
               onClick={() => {
